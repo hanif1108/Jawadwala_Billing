@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Javad Wala — Billing</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root { color-scheme: light; --ink:#111; --muted:#777; --line:#e7e7e7; --soft:#f7f7f7; --paper:#fff; }
+    * { box-sizing:border-box; }
+    html { -webkit-text-size-adjust:100%; }
+    body { margin:0; background:#f5f5f5; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Arial,sans-serif; font-size:14px; letter-spacing:-.01em; -webkit-font-smoothing:antialiased; }
+    button,input { font:inherit; }
+    button { -webkit-tap-highlight-color:transparent; }
+    .topbar { position:sticky; top:0; z-index:20; background:rgba(255,255,255,.94); backdrop-filter:saturate(180%) blur(18px); border-bottom:1px solid var(--line); }
+    .topbar-inner { max-width:980px; margin:auto; min-height:64px; padding:0 22px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .brand { font-size:18px; line-height:1.1; font-weight:700; letter-spacing:-.045em; }
+    .brand-sub { margin-top:4px; color:var(--muted); font-size:11px; letter-spacing:.02em; }
+    .topbar-actions { display:flex; align-items:center; gap:8px; }
+    .quiet-button { border:1px solid var(--line); background:#fff; color:#333; border-radius:9px; padding:8px 12px; font-size:12px; font-weight:600; cursor:pointer; }
+    .quiet-button:hover { background:#f4f4f4; }
+    .quiet-button.active { background:#111; color:#fff; border-color:#111; }
+    .quiet-button.danger { color:#b91c1c; border-color:#fecaca; }
+    .quiet-button.danger:hover { background:#fef2f2; }
+    main { max-width:980px; margin:0 auto; padding:28px 22px 56px; }
+    .page-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin:0 0 20px; }
+    .eyebrow { color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; }
+    h1 { margin:5px 0 0; font-size:28px; line-height:1.08; letter-spacing:-.055em; font-weight:700; }
+    .page-note { color:var(--muted); font-size:12px; }
+    .panel { background:var(--paper); border:1px solid #e8e8e8; border-radius:14px; box-shadow:0 2px 8px rgba(0,0,0,.025); overflow:hidden; }
+    .meta { display:grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap:16px 20px; padding:20px; margin-bottom:16px; }
+    .field-label { display:block; margin:0 0 7px; color:#777; font-size:10px; line-height:1; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+    .text-field { width:100%; min-width:0; height:40px; padding:0 11px; color:#111; background:#fff; border:1px solid #dedede; border-radius:8px; outline:none; font-size:13px; transition:border-color .15s,box-shadow .15s; }
+    .text-field:focus,.item-input:focus { border-color:#777; box-shadow:0 0 0 3px rgba(0,0,0,.055); }
+    .items-panel { margin-bottom:16px; }
+    .section-head { min-height:54px; padding:0 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); }
+    .section-title { font-size:13px; font-weight:700; letter-spacing:-.02em; }
+    .section-caption { color:var(--muted); font-size:11px; text-align:right; }
+    .rows-wrap { padding:0 16px; }
+    .column-head,.item-row { display:grid; grid-template-columns:24px minmax(86px,1.55fr) minmax(52px,.72fr) minmax(62px,.85fr) minmax(74px,1fr) 28px; gap:8px; align-items:center; }
+    .column-head { min-height:39px; padding:0 8px; color:#888; font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; border-bottom:1px solid var(--line); }
+    .column-head span:nth-child(3),.column-head span:nth-child(4) { text-align:center; }
+    .column-head span:nth-child(5) { text-align:right; }
+    .item-row { min-height:58px; padding:8px; border-bottom:1px solid #efefef; }
+    .item-row:last-child { border-bottom:0; }
+    .row-check { width:16px; height:16px; accent-color:#111; cursor:pointer; justify-self:center; }
+    .item-input { width:100%; min-width:0; height:38px; padding:0 9px; border:1px solid #e2e2e2; border-radius:7px; background:#fff; color:#111; outline:none; font-size:13px; }
+    .item-input::placeholder { color:#aaa; }
+    .qty-input { text-align:center; font-variant-numeric:tabular-nums; }
+    .rate-input { text-align:right; font-variant-numeric:tabular-nums; }
+    .row-subtotal { text-align:right; font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; padding-right:2px; }
+    .remove-row { width:28px; height:32px; border:0; border-radius:6px; background:transparent; color:#888; font-size:19px; line-height:1; cursor:pointer; }
+    .remove-row:hover { background:#f2f2f2; color:#111; }
+    .budget-bar { padding:10px 20px; background:#fcfcfc; border-top:1px solid #efefef; display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12px; color:#555; }
+    .budget-bar strong { font-variant-numeric:tabular-nums; color:#111; }
+    .items-footer { min-height:76px; padding:14px 20px; background:#fafafa; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .add-button { height:38px; padding:0 13px; border:1px solid #222; border-radius:8px; background:#fff; color:#111; font-size:12px; font-weight:650; cursor:pointer; }
+    .add-button:hover { background:#f2f2f2; }
+    .total-label { color:#777; font-size:9px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; text-align:right; }
+    .grand-total { margin-top:3px; font-size:25px; line-height:1.1; font-weight:750; letter-spacing:-.045em; font-variant-numeric:tabular-nums; text-align:right; }
+    .actions { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:16px 0 28px; }
+    .action-button { min-height:46px; border:1px solid #111; border-radius:9px; background:#111; color:#fff; font-size:12px; font-weight:650; cursor:pointer; transition:background .15s,transform .15s; padding:0 10px; }
+    .action-button:hover { background:#333; }
+    .action-button.secondary { background:#fff; color:#111; border-color:#d8d8d8; }
+    .action-button.secondary:hover { background:#f4f4f4; }
+    .preview-heading { margin:0 0 10px; display:flex; align-items:center; justify-content:space-between; }
+    .preview-heading strong { font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+    .preview-heading span { color:#888; font-size:11px; }
+    #print-area { padding:30px; border:1px solid #e5e5e5; border-radius:12px; background:#fff; color:#111; box-shadow:0 2px 8px rgba(0,0,0,.025); font-size:11px; }
+    .invoice-head { display:flex; justify-content:space-between; gap:18px; padding-bottom:17px; margin-bottom:17px; border-bottom:2px solid #111; }
+    .invoice-brand { font-size:23px; font-weight:800; letter-spacing:-.055em; text-transform:uppercase; }
+    .invoice-location { margin-top:3px; color:#777; font-size:10px; }
+    #prevFor { margin-top:10px; font-size:11px; font-weight:650; }
+    .invoice-meta { text-align:right; }
+    .invoice-tag { font-size:9px; font-weight:800; letter-spacing:.13em; }
+    .invoice-number { margin-top:7px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; }
+    #prevDate { margin-top:4px; color:#777; font-size:10px; }
+    .invoice-table { width:100%; border-collapse:collapse; margin-bottom:18px; }
+    .invoice-table th { padding:8px 4px; border-bottom:1px solid #ccc; color:#777; font-size:9px; font-weight:700; text-align:left; text-transform:uppercase; letter-spacing:.07em; }
+    .invoice-table td { padding:8px 4px; border-bottom:1px solid #eee; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; }
+    .invoice-table th:not(:first-child),.invoice-table td:not(:first-child) { text-align:right; }
+    .invoice-total { display:flex; justify-content:space-between; align-items:center; padding-top:12px; border-top:2px solid #111; font-size:11px; font-weight:750; text-transform:uppercase; }
+    #prevTotal { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:16px; }
+    .thanks { margin-top:24px; padding-top:12px; border-top:1px solid #eee; color:#888; text-align:center; font-size:9px; }
+
+    /* Modals */
+    .modal-backdrop { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.42); display:flex; align-items:center; justify-content:center; padding:16px; }
+    .modal-backdrop[hidden] { display:none; }
+    .modal-card { width:100%; max-width:580px; max-height:86vh; overflow:auto; background:#fff; border:1px solid #e5e5e5; border-radius:14px; padding:20px; box-shadow:0 12px 32px rgba(0,0,0,.16); }
+    .modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    .modal-title { font-size:16px; font-weight:700; letter-spacing:-.03em; }
+    .modal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; flex-wrap:wrap; }
+    .img-preview-box { border:1px solid #e6e6e6; border-radius:10px; padding:10px; background:#fafafa; text-align:center; }
+    .img-preview-box img { max-width:100%; height:auto; border-radius:6px; display:block; margin:0 auto; }
+    .history-toolbar { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+    .history-toolbar-row { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+    .history-toolbar-group { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .history-summary-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 12px; margin-bottom:12px; background:#f8f8f8; border:1px solid #eaeaea; border-radius:9px; font-size:12px; color:#555; }
+    .history-summary-bar strong { color:#111; font-variant-numeric:tabular-nums; }
+    .history-list { display:flex; flex-direction:column; gap:10px; }
+    .history-item { border:1px solid #e7e7e7; border-radius:10px; padding:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .history-customer { font-size:12px; font-weight:650; color:#111; margin-top:2px; }
+    .history-meta { font-size:11px; color:#666; margin-top:3px; }
+    .history-btns { display:flex; gap:6px; flex-shrink:0; }
+
+    @media (min-width:700px) { .meta { grid-template-columns: .8fr 1.2fr; } }
+    @media (max-width:700px) { .actions { grid-template-columns:1fr 1fr; } }
+    @media (max-width:520px) {
+      .topbar-inner { min-height:58px; padding:0 15px; }
+      main { padding:22px 12px 40px; }
+      .page-heading { margin-bottom:15px; }
+      h1 { font-size:25px; }
+      .page-note { max-width:115px; text-align:right; line-height:1.35; }
+      .meta { padding:15px; gap:13px 10px; }
+      .section-head { min-height:48px; padding:0 14px; }
+      .rows-wrap { padding:0 6px; }
+      .column-head,.item-row { grid-template-columns:18px minmax(68px,1.45fr) minmax(42px,.68fr) minmax(50px,.82fr) minmax(58px,1fr) 24px; gap:4px; }
+      .column-head { min-height:34px; padding:0 4px; font-size:8px; letter-spacing:.05em; }
+      .item-row { min-height:54px; padding:7px 4px; }
+      .item-input { height:36px; padding:0 6px; border-radius:6px; font-size:12px; }
+      .item-name-input::placeholder { font-size:11px; }
+      .row-subtotal { font-size:11px; }
+      .remove-row { width:24px; font-size:18px; }
+      .items-footer { padding:12px 14px; }
+      .grand-total { font-size:23px; }
+      #print-area { padding:20px 16px; }
+    }
+    @media print { body * { visibility:hidden; } #print-area,#print-area * { visibility:visible; } #print-area { position:absolute; left:0; top:0; width:100%; border:0; box-shadow:none; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div><div class="brand">Javad Wala</div><div class="brand-sub">Mandsaur</div></div>
+      <div class="topbar-actions">
+        <button class="quiet-button" type="button" onclick="openHistoryModal()">History (<span id="historyCount">0</span>)</button>
+        <button class="quiet-button" type="button" onclick="promptSaveBill()">Save</button>
+        <button class="quiet-button" type="button" onclick="resetInvoice()">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="page-heading">
+      <div><div class="eyebrow">Billing workspace</div><h1>New invoice</h1></div>
+      <div class="page-note">A focused, faster way to bill.</div>
+    </div>
+
+    <section class="panel meta" aria-label="Invoice details">
+      <div><label class="field-label" for="invNumber">Invoice number</label><input class="text-field" id="invNumber" type="text" value="001" /></div>
+      <div><label class="field-label" for="invDateTime">Date &amp; time</label><input class="text-field" id="invDateTime" type="datetime-local" /></div>
+    </section>
+
+    <section class="panel items-panel" aria-label="Invoice line items">
+      <div class="section-head">
+        <div class="section-title">Items</div>
+        <div class="section-caption">Check items for budget subtotal · Amounts calculate automatically</div>
+      </div>
+      <div class="rows-wrap">
+        <div class="column-head" aria-hidden="true"><span></span><span>Item name</span><span>Qty</span><span>Price</span><span>Subtotal</span><span></span></div>
+        <div id="itemsList"></div>
+      </div>
+      <div class="budget-bar">
+        <span>Selected items budget total (<span id="selectedCount">0</span> checked)</span>
+        <strong id="selectedTotalDisplay">₹0.00</strong>
+      </div>
+      <div class="items-footer">
+        <button class="add-button" type="button" onclick="addRow(true)">＋ &nbsp;Add item</button>
+        <div>
+          <div class="total-label">Grand total</div>
+          <div id="grandTotalDisplay" class="grand-total">₹0.00</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button class="action-button" type="button" onclick="triggerExport('pdf-download')">Download PDF</button>
+      <button class="action-button secondary" type="button" onclick="triggerExport('pdf-share')">Share PDF</button>
+      <button class="action-button secondary" type="button" onclick="triggerExport('img-preview')">Image Preview</button>
+      <button class="action-button secondary" type="button" onclick="promptSaveBill()">Save Bill</button>
+    </div>
+
+    <div class="preview-heading"><strong>Invoice preview</strong><span>Live document</span></div>
+    <section id="print-area">
+      <div class="invoice-head">
+        <div>
+          <div class="invoice-brand">Javad Wala</div>
+          <div class="invoice-location">Mandsaur</div>
+          <div id="prevFor" hidden></div>
+        </div>
+        <div class="invoice-meta">
+          <div class="invoice-tag">INVOICE</div>
+          <div class="invoice-number">No: <span id="prevInvNo">001</span></div>
+          <div id="prevDate"></div>
+        </div>
+      </div>
+      <table class="invoice-table">
+        <thead><tr><th style="width:7%">#</th><th>Item</th><th style="width:13%">Qty</th><th style="width:18%">Price</th><th style="width:21%">Subtotal</th></tr></thead>
+        <tbody id="prevTableBody"></tbody>
+      </table>
+      <div class="invoice-total"><span>Total amount</span><span id="prevTotal">₹0.00</span></div>
+      <div class="thanks">Thank you for your business.</div>
+    </section>
+  </main>
+
+  <!-- Customer Name Prompt Modal (used for Save & Export) -->
+  <div class="modal-backdrop" id="customerModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle">
+      <div class="modal-head">
+        <div class="modal-title" id="customerModalTitle">Customer name</div>
+        <button class="quiet-button" type="button" onclick="closeCustomerModal()">Close</button>
+      </div>
+      <label class="field-label" for="exportCustomerInput">Customer name (optional)</label>
+      <input id="exportCustomerInput" class="text-field" type="text" placeholder="Enter customer name or leave blank" />
+      <div class="modal-actions">
+        <button class="quiet-button" type="button" onclick="confirmCustomerPrompt(true)">Skip</button>
+        <button class="action-button" type="button" onclick="confirmCustomerPrompt(false)">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Preview Modal -->
+  <div class="modal-backdrop" id="imageModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="imageModalTitle">
+      <div class="modal-head">
+        <div class="modal-title" id="imageModalTitle">Image preview</div>
+        <button class="quiet-button" type="button" onclick="closeImageModal()">Close</button>
+      </div>
+      <div class="img-preview-box">
+        <img id="generatedImagePreview" alt="Invoice image preview" />
+      </div>
+      <div class="modal-actions">
+        <button class="action-button secondary" type="button" onclick="downloadGeneratedImage()">Download Image</button>
+        <button class="action-button" type="button" onclick="shareGeneratedImage()">Share Image</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div class="modal-backdrop" id="historyModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+      <div class="modal-head">
+        <div class="modal-title" id="historyModalTitle">Saved bills history</div>
+        <button class="quiet-button" type="button" onclick="closeHistoryModal()">Close</button>
+      </div>
+      <div class="history-toolbar">
+        <div class="history-toolbar-row">
+          <input id="historySearchInput" class="text-field" style="height:34px;font-size:12px;flex:1 1 180px;" type="search" placeholder="Search invoice #, customer, or item..." aria-label="Search saved bills" />
+          <div class="history-toolbar-group">
+            <input id="historyDateFilter" class="text-field" style="height:34px;width:auto;font-size:12px;" type="date" aria-label="Filter date" />
+            <button id="historyAllDatesBtn" class="quiet-button" type="button" onclick="toggleAllDatesFilter()">All dates</button>
+          </div>
+        </div>
+        <div class="history-toolbar-row">
+          <div class="history-toolbar-group">
+            <button class="quiet-button" type="button" onclick="downloadFilteredCsv()">CSV Summary</button>
+            <button class="quiet-button" type="button" onclick="downloadOneDayBills()">One day JSON</button>
+            <button class="quiet-button" type="button" onclick="downloadAllBills()">All bills JSON</button>
+          </div>
+          <div class="history-toolbar-group">
+            <button class="quiet-button" type="button" onclick="triggerImportBackup()">Import</button>
+            <input id="importBackupInput" type="file" accept=".json,application/json" hidden />
+          </div>
+        </div>
+      </div>
+      <div class="history-summary-bar" aria-live="polite">
+        <span id="historySummaryLabel">Filtered summary: 0 bills</span>
+        <strong id="historySummaryTotal">₹0.00</strong>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </div>
+  </div>
+
+  <script>
+    let rowCounter = 0;
+    let pendingModalMode = null;
+    let currentExportCustomer = '';
+    let currentGeneratedImage = { dataUrl: '', filename: 'JavadWala_Invoice.png' };
+    let showAllHistoryDates = false;
+    const HISTORY_KEY = 'javad_wala_bills_history_v1';
+    const SEQ_KEY = 'javad_wala_invoice_seq_v1';
+    const DRAFT_KEY = 'javad_wala_active_draft_v1';
+
+    const $ = (id) => document.getElementById(id);
+    const money = (value) => Number(value || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+    function todayLocalDateStr() {
+      const now = new Date();
+      const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0, 10);
+    }
+
+    function initDateTime() {
+      const now = new Date();
+      const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+      $('invDateTime').value = local;
+      $('historyDateFilter').value = todayLocalDateStr();
+      updateDatePreview();
+    }
+    function updateDatePreview() {
+      const value = $('invDateTime').value;
+      if (!value) { $('prevDate').textContent = ''; return; }
+      $('prevDate').textContent = new Date(value).toLocaleString('en-IN', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true});
+    }
+    $('invDateTime').addEventListener('change', () => {
+      updateDatePreview();
+      if ($('invDateTime').value) {
+        $('historyDateFilter').value = $('invDateTime').value.slice(0, 10);
+      }
+      saveDraft();
+    });
+    $('invNumber').addEventListener('input', () => {
+      $('prevInvNo').textContent = $('invNumber').value || '---';
+      saveDraft();
+    });
+
+    function lockFocusTo(el) {
+      if (!el) return;
+      el.focus();
+      requestAnimationFrame(() => el.focus());
+      setTimeout(() => el.focus(), 0);
+    }
+
+    function addRow(focusQty = false, preset = null, skipDraftSave = false) {
+      rowCounter++;
+      const id = `item-row-${rowCounter}`;
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.id = id;
+      row.innerHTML = `
+        <input class="row-check" type="checkbox" tabindex="-1" aria-label="Select item for budget total" ${preset && preset.checked ? 'checked' : ''} />
+        <input class="item-input item-name-input" type="text" tabindex="-1" placeholder="Optional" aria-label="Item name (optional)" autocomplete="off" value="${preset && preset.name ? escapeAttr(preset.name) : ''}" />
+        <input class="item-input qty-input" type="number" step="any" inputmode="decimal" enterkeyhint="next" placeholder="0" aria-label="Quantity" value="${preset && preset.qty !== '' && preset.qty !== undefined && preset.qty !== 0 ? escapeAttr(String(preset.qty)) : (preset && preset.rawQty ? escapeAttr(String(preset.rawQty)) : '')}" />
+        <input class="item-input rate-input" type="number" step="any" inputmode="decimal" enterkeyhint="next" placeholder="0.00" aria-label="Price" value="${preset && preset.rate !== '' && preset.rate !== undefined && preset.rate !== 0 ? escapeAttr(String(preset.rate)) : (preset && preset.rawRate ? escapeAttr(String(preset.rawRate)) : '')}" />
+        <div class="row-subtotal" aria-live="polite">0.00</div>
+        <button class="remove-row" type="button" tabindex="-1" aria-label="Remove row" title="Remove row">×</button>`;
+      $('itemsList').appendChild(row);
+
+      const check = row.querySelector('.row-check');
+      const name = row.querySelector('.item-name-input');
+      const qty = row.querySelector('.qty-input');
+      const rate = row.querySelector('.rate-input');
+      const remove = row.querySelector('.remove-row');
+
+      check.addEventListener('change', calculateTotals);
+      name.addEventListener('input', calculateTotals);
+      name.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          event.stopPropagation();
+          lockFocusTo(qty);
+        }
+      });
+      [qty, rate].forEach(input => {
+        input.addEventListener('focus', function() { this.select(); });
+        input.addEventListener('input', calculateTotals);
+      });
+      qty.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
+          event.preventDefault();
+          event.stopPropagation();
+          lockFocusTo(rate);
+        }
+      });
+      rate.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
+          event.preventDefault();
+          event.stopPropagation();
+          const newRow = addRow(false);
+          const newQty = newRow.querySelector('.qty-input');
+          lockFocusTo(newQty);
+        }
+      });
+      remove.addEventListener('click', () => removeRow(id));
+      if (focusQty) {
+        lockFocusTo(qty);
+      }
+      calculateTotals(skipDraftSave);
+      return row;
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
+
+    function removeRow(id) {
+      const rows = document.querySelectorAll('.item-row');
+      const row = $(id);
+      if (!row) return;
+      if (rows.length === 1) {
+        row.querySelectorAll('input[type="text"], input[type="number"]').forEach(input => input.value = '');
+        row.querySelector('.row-check').checked = false;
+      } else {
+        row.remove();
+      }
+      calculateTotals();
+    }
+
+    function updateCustomerPreview(customerName) {
+      const trimmed = (customerName || '').trim();
+      $('prevFor').textContent = trimmed ? `For: ${trimmed}` : '';
+      $('prevFor').hidden = !trimmed;
+    }
+
+    function getBillSnapshot() {
+      const items = [];
+      let grandTotal = 0;
+      let selectedSum = 0;
+      let selectedCount = 0;
+
+      document.querySelectorAll('.item-row').forEach((row, index) => {
+        const checked = row.querySelector('.row-check').checked;
+        const name = row.querySelector('.item-name-input').value.trim();
+        const rawQty = row.querySelector('.qty-input').value;
+        const rawRate = row.querySelector('.rate-input').value;
+        const qty = parseFloat(rawQty) || 0;
+        const rate = parseFloat(rawRate) || 0;
+        const subtotal = qty * rate;
+        grandTotal += subtotal;
+        if (checked) {
+          selectedSum += subtotal;
+          selectedCount += 1;
+        }
+        items.push({ index: index + 1, checked, name, qty, rate, rawQty, rawRate, subtotal });
+      });
+
+      return {
+        invNumber: $('invNumber').value || '001',
+        invDateTime: $('invDateTime').value,
+        customer: currentExportCustomer,
+        items,
+        selectedSum,
+        selectedCount,
+        grandTotal
+      };
+    }
+
+    // Auto-persist half-made bill draft so mobile browser tab reloads never wipe in-progress items
+    function saveDraft() {
+      try {
+        const snap = getBillSnapshot();
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          invNumber: snap.invNumber,
+          invDateTime: snap.invDateTime,
+          customer: snap.customer,
+          items: snap.items,
+          updatedAt: Date.now()
+        }));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    function restoreDraftIfPresent() {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (!raw) return false;
+        const draft = JSON.parse(raw);
+        if (!draft || !Array.isArray(draft.items) || !draft.items.length) return false;
+
+        $('invNumber').value = draft.invNumber || String(getNextSeq()).padStart(3, '0');
+        $('prevInvNo').textContent = $('invNumber').value;
+        if (draft.invDateTime) {
+          $('invDateTime').value = draft.invDateTime;
+          $('historyDateFilter').value = draft.invDateTime.slice(0, 10);
+        } else {
+          initDateTime();
+        }
+        updateDatePreview();
+        currentExportCustomer = draft.customer || '';
+        $('itemsList').innerHTML = '';
+        draft.items.forEach(item => addRow(false, item, true));
+        calculateTotals(true);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function clearDraft() {
+      try {
+        localStorage.removeItem(DRAFT_KEY);
+      } catch {}
+    }
+
+    function calculateTotals(skipDraftSave = false) {
+      const snap = getBillSnapshot();
+      const preview = $('prevTableBody');
+      preview.innerHTML = '';
+
+      document.querySelectorAll('.item-row').forEach((row, idx) => {
+        const item = snap.items[idx];
+        row.querySelector('.row-subtotal').textContent = money(item.subtotal);
+        if (item.name || item.qty || item.rate) {
+          const tr = document.createElement('tr');
+          [String(item.index), item.name || '—', item.qty ? String(item.qty) : '—', item.rate ? money(item.rate) : '—', money(item.subtotal)].forEach((value, cellIndex) => {
+            const td = document.createElement('td');
+            td.textContent = value;
+            if (cellIndex === 0) td.style.color = '#888';
+            tr.appendChild(td);
+          });
+          preview.appendChild(tr);
+        }
+      });
+
+      $('selectedCount').textContent = String(snap.selectedCount);
+      $('selectedTotalDisplay').textContent = `₹${money(snap.selectedSum)}`;
+
+      const formatted = `₹${money(snap.grandTotal)}`;
+      $('grandTotalDisplay').textContent = formatted;
+      $('prevTotal').textContent = formatted;
+      updateCustomerPreview(currentExportCustomer);
+
+      if (!skipDraftSave) {
+        saveDraft();
+      }
+    }
+
+    // Flush draft immediately when mobile browser backgrounds or unloads the tab
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        saveDraft();
+      }
+    });
+    window.addEventListener('pagehide', saveDraft);
+    window.addEventListener('beforeunload', saveDraft);
+
+    // Customer prompt flow on Save & Export
+    function promptSaveBill() {
+      pendingModalMode = 'save-bill';
+      $('customerModalTitle').textContent = 'Save bill for customer';
+      $('exportCustomerInput').value = currentExportCustomer || '';
+      $('customerModal').hidden = false;
+      lockFocusTo($('exportCustomerInput'));
+    }
+
+    function triggerExport(mode) {
+      pendingModalMode = mode;
+      $('customerModalTitle').textContent = 'Mark bill for customer';
+      $('exportCustomerInput').value = currentExportCustomer || '';
+      $('customerModal').hidden = false;
+      lockFocusTo($('exportCustomerInput'));
+    }
+
+    function closeCustomerModal() {
+      $('customerModal').hidden = true;
+      pendingModalMode = null;
+    }
+
+    function confirmCustomerPrompt(skip) {
+      currentExportCustomer = skip ? '' : $('exportCustomerInput').value.trim();
+      const mode = pendingModalMode;
+      closeCustomerModal();
+      calculateTotals();
+
+      if (mode === 'save-bill') {
+        saveCurrentBill(currentExportCustomer);
+      } else if (mode === 'pdf-download') {
+        exportPDF(false);
+      } else if (mode === 'pdf-share') {
+        exportPDF(true);
+      } else if (mode === 'img-preview') {
+        openImagePreview();
+      }
+    }
+
+    function buildFilename(ext) {
+      const inv = ($('invNumber').value || 'Invoice').trim().replace(/[^\w\-]+/g, '_');
+      const cust = (currentExportCustomer || '').trim().replace(/[^\w\-]+/g, '_');
+      return cust ? `${inv}_${cust}_JavadWala.${ext}` : `${inv}_JavadWala.${ext}`;
+    }
+
+    function buildInvoicePDF() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        throw new Error('The PDF library could not load. Check your internet connection and try again.');
+      }
+      const snap = getBillSnapshot();
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({orientation:'portrait', unit:'mm', format:'a5'});
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 12;
+      const right = pageWidth - margin;
+      const contentWidth = pageWidth - margin * 2;
+      const dateText = snap.invDateTime
+        ? new Date(snap.invDateTime).toLocaleString('en-IN', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})
+        : '';
+
+      const drawHeader = () => {
+        doc.setTextColor(17,17,17);
+        doc.setFont('helvetica','bold');
+        doc.setFontSize(21);
+        doc.text('JAVAD WALA', margin, 20);
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(9);
+        doc.setTextColor(110,110,110);
+        doc.text('Mandsaur', margin, 25);
+        doc.setFont('helvetica','bold');
+        doc.setFontSize(9);
+        doc.setTextColor(17,17,17);
+        doc.text('INVOICE', right, 15, {align:'right'});
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(9);
+        doc.text(`No: ${snap.invNumber}`, right, 21, {align:'right'});
+        if (dateText) {
+          doc.setTextColor(110,110,110);
+          doc.setFontSize(8);
+          doc.text(dateText, right, 26, {align:'right'});
+        }
+        doc.setDrawColor(17,17,17);
+        doc.setLineWidth(.65);
+        doc.line(margin, 32, right, 32);
+        let y = 40;
+        if (snap.customer) {
+          doc.setFont('helvetica','bold');
+          doc.setFontSize(9);
+          doc.setTextColor(17,17,17);
+          doc.text(`For: ${snap.customer}`, margin, y);
+          y += 9;
+        }
+        return y;
+      };
+
+      const drawTableHeader = (y) => {
+        const widths = [9, 53, 19, 25, contentWidth - 106];
+        const xs = [margin];
+        for (let i = 0; i < widths.length - 1; i++) xs.push(xs[i] + widths[i]);
+        doc.setFillColor(246,246,246);
+        doc.rect(margin, y - 5, contentWidth, 9, 'F');
+        doc.setFont('helvetica','bold');
+        doc.setFontSize(7);
+        doc.setTextColor(100,100,100);
+        doc.text('#', xs[0] + 1, y);
+        doc.text('ITEM', xs[1] + 1, y);
+        doc.text('QTY', xs[2] + widths[2] - 1, y, {align:'right'});
+        doc.text('PRICE', xs[3] + widths[3] - 1, y, {align:'right'});
+        doc.text('SUBTOTAL', right - 1, y, {align:'right'});
+        doc.setDrawColor(205,205,205);
+        doc.setLineWidth(.25);
+        doc.line(margin, y + 4, right, y + 4);
+        return {widths, xs, nextY:y + 10};
+      };
+
+      let y = drawHeader();
+      let table = drawTableHeader(y);
+      y = table.nextY;
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30,30,30);
+
+      let activeIdx = 0;
+      snap.items.forEach((item) => {
+        if (!item.name && !item.qty && !item.rate) return;
+        activeIdx += 1;
+        const itemLines = doc.splitTextToSize(item.name || '—', table.widths[1] - 3);
+        const rowHeight = Math.max(9, itemLines.length * 4 + 4);
+        if (y + rowHeight > pageHeight - 24) {
+          doc.addPage();
+          y = 18;
+          table = drawTableHeader(y);
+          y = table.nextY;
+          doc.setFont('helvetica','normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(30,30,30);
+        }
+        doc.text(String(activeIdx), table.xs[0] + 1, y + 1);
+        doc.text(itemLines, table.xs[1] + 1, y + 1);
+        doc.text(item.qty ? String(item.qty) : '—', table.xs[2] + table.widths[2] - 1, y + 1, {align:'right'});
+        doc.text(item.rate ? money(item.rate) : '—', table.xs[3] + table.widths[3] - 1, y + 1, {align:'right'});
+        doc.text(money(item.subtotal), right - 1, y + 1, {align:'right'});
+        y += rowHeight;
+        doc.setDrawColor(235,235,235);
+        doc.setLineWidth(.2);
+        doc.line(margin, y, right, y);
+      });
+
+      if (y + 22 > pageHeight - 10) {
+        doc.addPage();
+        y = 22;
+      } else {
+        y += 12;
+      }
+
+      doc.setDrawColor(17,17,17);
+      doc.setLineWidth(.65);
+      doc.line(margin, y, right, y);
+      y += 9;
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(9);
+      doc.setTextColor(17,17,17);
+      doc.text('TOTAL AMOUNT', margin, y);
+      doc.setFontSize(15);
+      const totalText = money(snap.grandTotal);
+      const totalWidth = doc.getTextWidth(totalText);
+      const rupeeCanvas = document.createElement('canvas');
+      rupeeCanvas.width = 96;
+      rupeeCanvas.height = 96;
+      const context = rupeeCanvas.getContext('2d');
+      context.clearRect(0,0,96,96);
+      context.fillStyle = '#111';
+      context.font = 'bold 64px Arial, sans-serif';
+      context.textBaseline = 'middle';
+      context.fillText('₹', 2, 49);
+      const symbolWidth = 4.2;
+      const symbolHeight = 4.2;
+      const totalStart = right - totalWidth - symbolWidth - 1;
+      doc.addImage(rupeeCanvas.toDataURL('image/png'), 'PNG', totalStart, y - 4.1, symbolWidth, symbolHeight);
+      doc.text(totalText, right, y, {align:'right'});
+
+      const footerY = Math.min(pageHeight - 12, y + 24);
+      doc.setDrawColor(235,235,235);
+      doc.setLineWidth(.2);
+      doc.line(margin, footerY - 7, right, footerY - 7);
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(140,140,140);
+      doc.text('Thank you for your business.', pageWidth / 2, footerY, {align:'center'});
+
+      return { doc, filename: buildFilename('pdf') };
+    }
+
+    async function exportPDF(shareMode) {
+      try {
+        const { doc, filename } = buildInvoicePDF();
+        if (!shareMode) {
+          doc.save(filename);
+          return;
+        }
+        const blob = doc.output('blob');
+        const file = new File([blob], filename, { type: 'application/pdf' });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: filename,
+            text: `Invoice #${$('invNumber').value} from Javad Wala, Mandsaur`
+          });
+        } else {
+          doc.save(filename);
+          alert('PDF downloaded. Attach the downloaded PDF to share.');
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          alert(error.message || 'Unable to generate PDF.');
+        }
+      }
+    }
+
+    // Image Preview & Export (includes # index column)
+    function openImagePreview() {
+      const snap = getBillSnapshot();
+      const activeItems = snap.items.filter(it => it.name || it.qty || it.rate);
+      const scale = 2;
+      const width = 440;
+      const lineHeight = 22;
+      const height = 240 + Math.max(1, activeItems.length) * lineHeight;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = '#111111';
+      ctx.font = '800 22px -apple-system, Arial, sans-serif';
+      ctx.fillText('JAVAD WALA', 24, 42);
+
+      ctx.fillStyle = '#777777';
+      ctx.font = '400 12px -apple-system, Arial, sans-serif';
+      ctx.fillText('Mandsaur', 24, 60);
+
+      ctx.fillStyle = '#111111';
+      ctx.font = '700 12px -apple-system, Arial, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`INVOICE #${snap.invNumber}`, width - 24, 40);
+
+      ctx.fillStyle = '#777777';
+      ctx.font = '400 11px -apple-system, Arial, sans-serif';
+      const dateStr = snap.invDateTime
+        ? new Date(snap.invDateTime).toLocaleString('en-IN', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})
+        : '';
+      ctx.fillText(dateStr, width - 24, 58);
+      ctx.textAlign = 'left';
+
+      let y = 84;
+      if (snap.customer) {
+        ctx.fillStyle = '#111111';
+        ctx.font = '600 12px -apple-system, Arial, sans-serif';
+        ctx.fillText(`For: ${snap.customer}`, 24, y);
+        y += 22;
+      }
+
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(24, y);
+      ctx.lineTo(width - 24, y);
+      ctx.stroke();
+      y += 22;
+
+      ctx.fillStyle = '#777777';
+      ctx.font = '700 10px -apple-system, Arial, sans-serif';
+      ctx.fillText('#', 24, y);
+      ctx.fillText('ITEM', 48, y);
+      ctx.textAlign = 'right';
+      ctx.fillText('QTY', width - 165, y);
+      ctx.fillText('PRICE', width - 95, y);
+      ctx.fillText('SUBTOTAL', width - 24, y);
+      ctx.textAlign = 'left';
+      y += 14;
+
+      ctx.font = '500 12px ui-monospace, Menlo, monospace';
+      activeItems.forEach((item, idx) => {
+        ctx.fillStyle = '#888888';
+        ctx.textAlign = 'left';
+        ctx.fillText(String(idx + 1), 24, y);
+        ctx.fillStyle = '#111111';
+        ctx.fillText((item.name || '—').slice(0, 20), 48, y);
+        ctx.textAlign = 'right';
+        ctx.fillText(item.qty ? String(item.qty) : '—', width - 165, y);
+        ctx.fillText(item.rate ? money(item.rate) : '—', width - 95, y);
+        ctx.fillText(money(item.subtotal), width - 24, y);
+        y += lineHeight;
+      });
+      ctx.textAlign = 'left';
+
+      y += 8;
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(24, y);
+      ctx.lineTo(width - 24, y);
+      ctx.stroke();
+      y += 24;
+
+      ctx.fillStyle = '#111111';
+      ctx.font = '700 12px -apple-system, Arial, sans-serif';
+      ctx.fillText('TOTAL AMOUNT', 24, y);
+      ctx.textAlign = 'right';
+      ctx.font = '800 18px ui-monospace, Menlo, monospace';
+      ctx.fillText(`₹${money(snap.grandTotal)}`, width - 24, y);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#888888';
+      ctx.font = '400 11px -apple-system, Arial, sans-serif';
+      ctx.fillText('Thank you for your business.', width / 2, height - 22);
+
+      currentGeneratedImage = {
+        dataUrl: canvas.toDataURL('image/png'),
+        filename: buildFilename('png')
+      };
+      $('generatedImagePreview').src = currentGeneratedImage.dataUrl;
+      $('imageModal').hidden = false;
+    }
+
+    function closeImageModal() {
+      $('imageModal').hidden = true;
+    }
+
+    function downloadGeneratedImage() {
+      const link = document.createElement('a');
+      link.href = currentGeneratedImage.dataUrl;
+      link.download = currentGeneratedImage.filename;
+      link.click();
+    }
+
+    async function shareGeneratedImage() {
+      try {
+        const res = await fetch(currentGeneratedImage.dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], currentGeneratedImage.filename, { type: 'image/png' });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: currentGeneratedImage.filename,
+            text: `Invoice #${$('invNumber').value} from Javad Wala, Mandsaur`
+          });
+        } else {
+          downloadGeneratedImage();
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') downloadGeneratedImage();
+      }
+    }
+
+    // Explicit Save, Confirm Delete, Filtered Daily/Search Summary, CSV & JSON Backup/Restore
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(list) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+      $('historyCount').textContent = String(list.length);
+    }
+
+    function getNextSeq() {
+      const current = parseInt(localStorage.getItem(SEQ_KEY) || '1', 10);
+      return Number.isNaN(current) ? 1 : current;
+    }
+
+    function setNextSeq(num) {
+      localStorage.setItem(SEQ_KEY, String(num));
+    }
+
+    function saveCurrentBill(customerName = '') {
+      const snap = getBillSnapshot();
+      const history = loadHistory();
+      const record = {
+        id: `${Date.now()}_${snap.invNumber}`,
+        savedAt: new Date().toISOString(),
+        ...snap,
+        customer: (customerName || snap.customer || '').trim()
+      };
+      history.unshift(record);
+      saveHistory(history);
+      if (!$('historyModal').hidden) {
+        renderHistoryModal();
+      }
+    }
+
+    function deleteSavedBill(bill) {
+      const label = bill.customer
+        ? `Invoice #${bill.invNumber} (${bill.customer})`
+        : `Invoice #${bill.invNumber}`;
+      if (!confirm(`Delete ${label} from saved bills?`)) return;
+      const updated = loadHistory().filter(item => item.id !== bill.id);
+      saveHistory(updated);
+      renderHistoryModal();
+    }
+
+    function downloadTextBlob(content, mimeType, filename) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function downloadJsonFile(payload, filename) {
+      downloadTextBlob(JSON.stringify(payload, null, 2), 'application/json', filename);
+    }
+
+    function billDateKey(bill) {
+      if (bill.invDateTime && bill.invDateTime.length >= 10) {
+        return bill.invDateTime.slice(0, 10);
+      }
+      if (bill.savedAt) {
+        const dt = new Date(bill.savedAt);
+        const local = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 10);
+      }
+      return '';
+    }
+
+    function getFilteredHistory() {
+      const history = loadHistory();
+      const query = ($('historySearchInput').value || '').trim().toLowerCase();
+      const selectedDate = $('historyDateFilter').value || '';
+
+      return history.filter((bill) => {
+        if (!showAllHistoryDates && selectedDate && billDateKey(bill) !== selectedDate) {
+          return false;
+        }
+        if (!query) return true;
+        const invMatch = String(bill.invNumber || '').toLowerCase().includes(query);
+        const custMatch = String(bill.customer || '').toLowerCase().includes(query);
+        const itemMatch = Array.isArray(bill.items) && bill.items.some(it => String(it.name || '').toLowerCase().includes(query));
+        return invMatch || custMatch || itemMatch;
+      });
+    }
+
+    function toggleAllDatesFilter() {
+      showAllHistoryDates = !showAllHistoryDates;
+      $('historyAllDatesBtn').classList.toggle('active', showAllHistoryDates);
+      $('historyDateFilter').disabled = showAllHistoryDates;
+      renderHistoryModal();
+    }
+
+    $('historySearchInput').addEventListener('input', renderHistoryModal);
+    $('historyDateFilter').addEventListener('change', () => {
+      showAllHistoryDates = false;
+      $('historyAllDatesBtn').classList.remove('active');
+      $('historyDateFilter').disabled = false;
+      renderHistoryModal();
+    });
+
+    function csvCell(val) {
+      const str = String(val === null || val === undefined ? '' : val);
+      return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    }
+
+    function downloadFilteredCsv() {
+      const filtered = getFilteredHistory();
+      if (!filtered.length) {
+        alert('No bills match the current date/search filter.');
+        return;
+      }
+      const rows = [
+        ['Invoice No', 'Date & Time', 'Customer', 'Items', 'Total Amount (INR)']
+      ];
+      let grandSum = 0;
+      filtered.forEach((bill) => {
+        const total = Number(bill.grandTotal || 0);
+        grandSum += total;
+        const when = bill.invDateTime || bill.savedAt || '';
+        const itemsText = (bill.items || [])
+          .filter(it => it.name || it.qty || it.rate)
+          .map(it => `${it.name || 'Item'} (${it.qty || 0} x ${Number(it.rate || 0).toFixed(2)})`)
+          .join('; ');
+        rows.push([
+          bill.invNumber || '',
+          when,
+          bill.customer || '',
+          itemsText,
+          total.toFixed(2)
+        ]);
+      });
+      rows.push(['', '', '', 'TOTAL', grandSum.toFixed(2)]);
+
+      const csvContent = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+      const suffix = showAllHistoryDates ? 'All_Dates' : ($('historyDateFilter').value || todayLocalDateStr());
+      downloadTextBlob(csvContent, 'text/csv;charset=utf-8;', `JavadWala_Summary_${suffix}.csv`);
+    }
+
+    function downloadOneDayBills() {
+      const targetDay = $('historyDateFilter').value || todayLocalDateStr();
+      const history = loadHistory();
+      const dayBills = history.filter(bill => billDateKey(bill) === targetDay);
+      downloadJsonFile({
+        shop: 'Javad Wala',
+        location: 'Mandsaur',
+        scope: 'one-day',
+        date: targetDay,
+        exportedAt: new Date().toISOString(),
+        bills: dayBills
+      }, `JavadWala_Bills_${targetDay}.json`);
+    }
+
+    function downloadAllBills() {
+      const history = loadHistory();
+      downloadJsonFile({
+        shop: 'Javad Wala',
+        location: 'Mandsaur',
+        scope: 'all-bills',
+        exportedAt: new Date().toISOString(),
+        nextSeq: getNextSeq(),
+        bills: history
+      }, `JavadWala_All_Bills_${todayLocalDateStr()}.json`);
+    }
+
+    function triggerImportBackup() {
+      $('importBackupInput').click();
+    }
+
+    $('importBackupInput').addEventListener('change', async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const incomingBills = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.bills) ? parsed.bills : []);
+        if (!incomingBills.length) {
+          alert('No bills found in backup file.');
+          return;
+        }
+        const existing = loadHistory();
+        const existingIds = new Set(existing.map(b => b.id));
+        const merged = [...existing];
+        incomingBills.forEach((b) => {
+          if (b && b.id && !existingIds.has(b.id)) {
+            merged.push(b);
+            existingIds.add(b.id);
+          }
+        });
+        saveHistory(merged);
+        if (parsed.nextSeq && Number(parsed.nextSeq) > getNextSeq()) {
+          setNextSeq(Number(parsed.nextSeq));
+        }
+        renderHistoryModal();
+        alert(`Imported ${incomingBills.length} bill(s).`);
+      } catch {
+        alert('Could not read backup JSON file.');
+      } finally {
+        event.target.value = '';
+      }
+    });
+
+    function renderHistoryModal() {
+      const allHistory = loadHistory();
+      const filtered = getFilteredHistory();
+      const container = $('historyList');
+      container.innerHTML = '';
+
+      const filteredSum = filtered.reduce((acc, b) => acc + Number(b.grandTotal || 0), 0);
+      const scopeLabel = showAllHistoryDates
+        ? 'All dates'
+        : ($('historyDateFilter').value || todayLocalDateStr());
+      const countText = `${filtered.length} ${filtered.length === 1 ? 'bill' : 'bills'}`;
+      $('historySummaryLabel').textContent = `${scopeLabel} · ${countText}`;
+      $('historySummaryTotal').textContent = `₹${money(filteredSum)}`;
+
+      if (!allHistory.length) {
+        container.innerHTML = '<div style="color:#777;font-size:12px;">No saved bills yet. Tap Save to store a bill.</div>';
+        return;
+      }
+      if (!filtered.length) {
+        container.innerHTML = '<div style="color:#777;font-size:12px;">No saved bills match this date or search. Tap "All dates" to view all saved bills.</div>';
+        return;
+      }
+      filtered.forEach((bill) => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        const when = bill.savedAt
+          ? new Date(bill.savedAt).toLocaleString('en-IN', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})
+          : '';
+        const customerLine = bill.customer
+          ? `<div class="history-customer">Customer: ${escapeAttr(bill.customer)}</div>`
+          : '';
+        div.innerHTML = `
+          <div>
+            <strong>Invoice #${escapeAttr(bill.invNumber)}</strong>
+            ${customerLine}
+            <div class="history-meta">${escapeAttr(when)} · Total: ₹${money(bill.grandTotal)}</div>
+          </div>
+          <div class="history-btns">
+            <button class="quiet-button" type="button" data-action="load">Load</button>
+            <button class="quiet-button danger" type="button" data-action="delete">Delete</button>
+          </div>`;
+        div.querySelector('[data-action="load"]').addEventListener('click', () => {
+          loadBillIntoWorkspace(bill);
+          closeHistoryModal();
+        });
+        div.querySelector('[data-action="delete"]').addEventListener('click', () => {
+          deleteSavedBill(bill);
+        });
+        container.appendChild(div);
+      });
+    }
+
+    function openHistoryModal() {
+      if (!$('historyDateFilter').value) {
+        $('historyDateFilter').value = todayLocalDateStr();
+      }
+      renderHistoryModal();
+      $('historyModal').hidden = false;
+    }
+
+    function closeHistoryModal() {
+      $('historyModal').hidden = true;
+    }
+
+    function loadBillIntoWorkspace(bill) {
+      $('invNumber').value = bill.invNumber || '001';
+      $('prevInvNo').textContent = $('invNumber').value;
+      if (bill.invDateTime) $('invDateTime').value = bill.invDateTime;
+      updateDatePreview();
+      currentExportCustomer = bill.customer || '';
+      $('itemsList').innerHTML = '';
+      if (bill.items && bill.items.length) {
+        bill.items.forEach(item => addRow(false, item, true));
+      } else {
+        addRow(false, null, true);
+      }
+      calculateTotals();
+    }
+
+    function resetInvoice() {
+      if (!confirm('Clear all entries and start a new invoice?')) return;
+      const next = getNextSeq() + 1;
+      setNextSeq(next);
+      $('invNumber').value = String(next).padStart(3, '0');
+      $('prevInvNo').textContent = $('invNumber').value;
+      currentExportCustomer = '';
+      $('itemsList').innerHTML = '';
+      clearDraft();
+      initDateTime();
+      addRow(true);
+    }
+
+    saveHistory(loadHistory());
+    if (!restoreDraftIfPresent()) {
+      $('invNumber').value = String(getNextSeq()).padStart(3, '0');
+      $('prevInvNo').textContent = $('invNumber').value;
+      initDateTime();
+      addRow(false);
+    }
+  </script>
+</body>
+</html>
